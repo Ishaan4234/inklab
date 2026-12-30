@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InkLab · Handwritten digit recognition</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f6f6f0;--ink:#20231f;--muted:#62675f;--line:#daddd3;--lime:#d6fa74;--green:#37541e;--mono:'Courier New',monospace}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 'Segoe UI',Arial,sans-serif}
+button,select{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button{border:1px solid var(--line);padding:9px 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:white;border-radius:11px;font-size:14px;font-weight:600;transition:background .15s}
+button:hover{background:#eef0e9}button:focus-visible,a:focus-visible{outline:3px solid #6675e1;outline-offset:3px}button:disabled{opacity:.42;cursor:default}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+header{border-bottom:1px solid var(--line)}
+nav,main,footer{width:min(1060px,92%);margin:auto}
+nav,.row,.brand,.status,.tools,.chip{display:flex;align-items:center;gap:12px}
+nav{height:76px}
+.brand{font-size:26px;font-weight:750;letter-spacing:-1.3px;gap:9px}
+.brand svg{color:var(--lime);background:var(--ink);height:38px;width:38px;padding:6px;border-radius:11px;stroke-width:2.4}
+.status{margin-left:auto;gap:7px;color:var(--muted);font-size:13px;font-weight:500}
+.status:before{content:'';width:8px;height:8px;border-radius:50%;background:#549343}
+nav button{margin-left:12px;background:transparent}
+.row{justify-content:space-between}
+.intro{margin:32px 0 24px;align-items:end}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.9px;line-height:1.1;font-weight:680}
+.intro p{color:var(--muted);margin-top:9px}
+.dark{background:var(--ink);color:white;border-color:var(--ink);padding:12px 17px;white-space:nowrap}
+.dark:hover{background:#41463f}.dark svg{color:var(--lime)}
+main{padding-bottom:22px}
+.workspace{display:grid;grid-template-columns:1fr 1.09fr;gap:20px}
+.pad,.result,.experiment,dialog{border:1px solid var(--line);border-radius:23px;padding:22px;background:#fff}
+.pad{background:#202421;color:white;border-color:#202421;display:flex;flex-direction:column}
+h2{font-size:19px;letter-spacing:-.45px;font-weight:640}
+.tools{gap:6px}
+.tools button{color:#eee;background:#343935;border:1px solid #464b46;padding:8px 11px;font-size:13px}
+.tools button:hover{background:#474f47}
+.surface{position:relative;flex:1;min-height:280px;background:radial-gradient(#ffffff29 1px,transparent 1.25px) center/20px 20px;margin:17px 0;border-radius:12px;overflow:hidden}
+#input{position:absolute;display:block;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.surface:before,.surface:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;--corner:linear-gradient(#939991 0 0);background:var(--corner) left top/15px 2px,var(--corner) left top/2px 15px,var(--corner) right bottom/15px 2px,var(--corner) right bottom/2px 15px;background-repeat:no-repeat}
+.surface:after{transform:scaleX(-1)}
+#guide{position:absolute;pointer-events:none;inset:0;display:grid;place-items:center;text-align:center;color:#cdd4ca;font-size:17px;letter-spacing:-.2px}
+#guide[hidden]{display:none}
+#source{color:#d2d7d0;font-size:13px}
+.mini,.label{font:700 12px/1.3 var(--mono);letter-spacing:1.25px;text-transform:uppercase}
+.mini{color:var(--lime);letter-spacing:1px}
+.result{display:flex;flex-direction:column;gap:17px}
+.score{border-radius:16px;background:var(--lime);padding:18px 23px;gap:10px;min-height:133px}
+.score .label{color:#405529}
+#digit{font-size:88px;font-weight:700;line-height:1;letter-spacing:-5px;min-width:62px}
+.summary{flex:1}
+#votes{font-size:21px;letter-spacing:-.7px;font-weight:670;line-height:1.2;margin:5px 0 10px}
+#meter{display:flex;gap:4px;max-width:150px}
+#meter i{height:7px;flex:1;border-radius:4px;background:#1f281729}
+#meter .win{background:#232c19}
+#pixel{width:76px;height:76px;display:block}
+#truth{font-size:14px;color:var(--muted);margin-top:-5px;line-height:1.45}
+#truth b{color:var(--ink)}
+.k{border-top:1px solid #e7e8e3;padding-top:15px}
+.k strong{font-size:15px;letter-spacing:-.3px}
+#choose{display:flex;background:#f0f1eb;border-radius:10px;padding:3px;gap:2px}
+#choose button{background:none;border:0;width:35px;font-size:14px;border-radius:8px;padding:5px}
+#choose button[aria-pressed=true]{color:white;background:var(--ink)}
+#choose button:hover:not([aria-pressed=true]){background:#dbdfd4}
+.near{margin-top:auto}
+.near .row{margin-bottom:10px}
+.label{color:var(--muted)}
+.small{font-size:12px;color:var(--muted)}
+#matches{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.match{background:#f3f4ef;border:1px solid #e8eae3;display:grid;justify-items:center;padding:9px 4px 6px;border-radius:11px;gap:2px;min-height:88px;align-content:center}
+.match canvas{width:100%;max-width:53px;aspect-ratio:1}
+.match b{font:700 14px var(--mono)}
+.match.other{background:#ffebe1;color:#944124;border-color:#f5d7c7}
+#matches.many{grid-template-columns:repeat(var(--n),1fr);gap:4px}
+#matches.many .match{padding:6px 2px}
+#matches.many .match canvas{max-width:38px}
+.experiment{display:flex;align-items:center;gap:16px;margin-top:20px;padding:18px 22px;background:#eceafc;border-color:#dfdcf5;border-radius:17px}
+.experiment svg.badge{width:40px;height:40px;border-radius:50%;padding:9px;color:#494586;background:#dad5fb;flex:none}
+.experiment h3{font-size:16px;letter-spacing:-.35px}
+.experiment p{font-size:14px;color:#55516f}
+.experiment button{margin-left:auto;color:#383564;border-color:#cec9ee;white-space:nowrap;background:#ffffffaa}
+.experiment button:hover{background:white}
+footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;padding:0 0 22px;font-size:13px;color:var(--muted)}
+footer b{color:var(--ink);font-weight:600}
+footer a{margin-left:auto;color:inherit}
+dialog{margin:auto;width:min(520px,94%);max-height:90dvh;color:var(--ink);padding:25px;line-height:1.55}
+dialog::backdrop{background:#121c1980}
+dialog p,dialog ol{font-size:15px;margin:15px 0}
+dialog ol{padding-left:23px}dialog li{margin-bottom:7px}
+dialog a{color:#395728}dialog .small{font-size:13px}
+@media(max-width:870px){.workspace{grid-template-columns:1fr 1.12fr;gap:12px}.pad,.result{padding:16px}.score{padding:13px 14px}#pixel{width:54px;height:54px}.intro p{max-width:440px}#choose button{width:29px}#votes{font-size:17px}#digit{font-size:72px;min-width:48px}.match{min-height:73px}#matches{gap:5px}.tools button{padding:7px 8px}.tools svg{display:none}}
+@media(max-width:730px){main,nav,footer{width:min(94%,525px)}nav{height:64px}.brand{font-size:23px}.brand svg{height:33px;width:33px}nav button{margin-left:auto;padding:7px 10px;font-size:13px}.status{display:none}.intro{align-items:start;flex-direction:column;margin:23px 0 16px}.intro p{font-size:15px}.dark{padding:8px 13px}.workspace{grid-template-columns:1fr}.surface{min-height:0;height:clamp(207px,33vh,290px);flex:auto;margin:11px 0}.pad,.result{border-radius:18px}.score{min-height:101px;padding:13px 17px}.experiment{flex-wrap:wrap;gap:9px;margin-top:14px;padding:15px}.experiment svg.badge{display:none}.experiment button{margin-left:0}.result{gap:14px}#source,.mini{font-size:12px}#pixel{width:61px;height:61px}footer a{margin-left:0}footer{padding:0 3px 19px;gap:4px 12px}.k{gap:4px}.k strong{font-size:14px}.label{font-size:11px;letter-spacing:.8px}}
+@media(max-width:365px){#pixel{width:42px;height:42px}#choose button{width:24px}.small{font-size:11px}.mini{display:none}}
+</style>
+</head>
+<body>
+<header><nav>
+<div class="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 19C6 16 13 2 17 4S7 22 10 23 20 9 20 14 15 24 25 20"/></svg>InkLab</div>
+<span class="status">Runs offline</span>
+<button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3h.01"/></svg>How it works</button>
+</nav></header>
+<main>
+<section class="row intro">
+<div><h1>Handwritten digit recognition</h1><p>Draw one digit from 0 to 9. See which examples the model uses to decide.</p></div>
+<button class="dark" id="random"><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3l-3-3m3 3-3 3M3 18h3c1.7 0 3-1.4 4-3m4-6c1-1.7 2.3-3 4-3h3l-3-3m3 3-3 3"/></svg>Try a test digit</button>
+</section>
+<div class="workspace">
+<section class="pad">
+<div class="row"><h2>Drawing pad</h2><div class="tools">
+<button id="undo"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12"/></svg>Undo</button>
+<button id="clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6"/></svg>Clear</button>
+</div></div>
+<div class="surface"><canvas id="input" aria-label="Draw one digit with your finger, mouse or pen"></canvas><div id="guide" hidden>Draw here</div></div>
+<div class="row"><span id="source"></span><span class="mini" id="mode"></span></div>
+</section>
+<section class="result">
+<h2>Model prediction</h2>
+<div class="score row" aria-live="polite">
+<div id="digit"></div><div class="summary"><div class="label">Winning votes</div><div id="votes"></div><div id="meter" aria-hidden="true"></div></div>
+<canvas width="160" height="160" id="pixel" aria-label="The eight by eight input image"></canvas>
+</div>
+<div id="truth"></div>
+<div class="row k"><strong>Neighbours (k)</strong><div id="choose" role="group" aria-label="Number of neighbours"></div></div>
+<div class="near"><div class="row"><span class="label">Closest examples</span><span class="small">Nearest first</span></div><div id="matches"></div></div>
+</section>
+</div>
+<section class="experiment">
+<svg class="badge" viewBox="0 0 24 24"><path d="M9 3h6M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15h10M10 18h.01M13 13h.01"/></svg>
+<div><h3>Can more votes give a worse answer?</h3><p id="prompt">Try a handwritten 6, then switch from 3 to 5 neighbours.</p></div>
+<button id="experiment">Load tricky 6 <svg viewBox="0 0 24 24"><path d="M3 12h17l-6-6m6 6-6 6"/></svg></button>
+</section>
+</main>
+<footer><span><b id="metric"></b> test accuracy</span><span><b>1,437</b> training digits</span><span><b>360</b> test digits</span><a href="https://doi.org/10.24432/C50P49" target="_blank" rel="noopener">UCI Handwritten Digits ↗</a></footer>
+<dialog id="notes">
+<div class="row"><h2>How InkLab decides</h2><button id="close">Close</button></div>
+<ol>
+<li><b>Prepare the drawing.</b> Crop the ink, centre it and turn it into an 8 × 8 grid. Each square gets an ink level from 0 to 16. The small grid beside the votes shows this input.</li>
+<li><b>Compare examples.</b> For each of 1,437 labelled training digits, subtract matching ink levels, square the differences and add them up. A smaller sum means a closer match.</li>
+<li><b>Count votes.</b> The k nearest examples each vote once. The most common label wins. Ties go to the closest example among tied labels. Peach tiles show votes for another label.</li>
+</ol>
+<p>This is <b>k-nearest neighbours (KNN)</b>. Changing k changes who gets a vote. The count shows how many neighbours voted for the winner. It cannot measure the probability that the answer is correct. The model must pick a digit even for a scribble.</p>
+<p id="details"></p>
+<p class="small">Data from E. Alpaydin and C. Kaynak (1998), <a href="https://doi.org/10.24432/C50P49" target="_blank" rel="noopener">Optical Recognition of Handwritten Digits</a>, UCI. The scikit-learn subset was split and encoded for this demo under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Drawings stay in this tab and disappear on reload.</p>
+</dialog>
+<script>
+'use strict';
+const model=/*__MODEL__*/;
+const $ = id => document.getElementById(id);
+const unpack = ([label, str]) => ({label, pixels: Array.from(str, ch => ch.charCodeAt(0)-65)});
+const training = model.train.map(unpack), tests = model.test.map(unpack);
+function classify(input, k) {
+  const distances = training.map(example => {
+    let distance = 0;
+    for (let i=0;i<64;i++) distance += (input[i] - example.pixels[i]) ** 2;
+    return {example, distance};
+  });
+  distances.sort((a,b) => a.distance-b.distance);
+  const nearest = distances.slice(0,k);
+  const counts = Array(10).fill(0);
+  for (const {example} of nearest) counts[example.label]++;
+  const votes = Math.max(...counts);
+  const winner = nearest.find(({example}) => counts[example.label]===votes).example.label;
+  return {winner, votes, nearest};
+}
+
+// All drawing points use the pad height as one unit and the centre as the x origin.
+const pad = $('input');
+let strokes=[], sample=null, demo=true, k=5, active=null;
+function paint(ctx, paths, width, colour) {
+  ctx.lineCap='round'; ctx.lineJoin='round'; ctx.lineWidth=width; ctx.strokeStyle=colour;
+  for(const path of paths) {
+    ctx.beginPath();ctx.moveTo(...path[0]);
+    for(const point of path) ctx.lineTo(...point);
+    if(path.length===1) ctx.lineTo(path[0][0]+.0001,path[0][1]);
+    ctx.stroke();
+  }
+}
+function illustration() {
+  const path=[];
+  const curves=[
+    [[-.21,.31],[-.20,.04],[.23,.035],[.18,.305]],
+    [[.18,.305],[.15,.47],[-.10,.64],[-.23,.83]],
+    [[-.23,.83],[-.07,.79],[.12,.79],[.25,.79]]
+  ];
+  for(const curve of curves) {
+    for(let i=0;i<=45;i++) {
+      const t=i/45,u=1-t;
+      path.push([0,1].map(j => u*u*u*curve[0][j]+3*t*u*u*curve[1][j]+3*t*t*u*curve[2][j]+t*t*t*curve[3][j]));
+    }
+  }
+  return [path];
+}
+function toGrid(paths) {
+  const points=paths.flat();
+  if(!points.length) return null;
+  let xMin=Infinity,xMax=-Infinity,yMin=Infinity,yMax=-Infinity;
+  for(const [x,y] of points) {
+    xMin=Math.min(xMin,x); xMax=Math.max(xMax,x);
+    yMin=Math.min(yMin,y); yMax=Math.max(yMax,y);
+  }
+  const w=xMax-xMin,h=yMax-yMin;
+  if(Math.max(w,h)<.035) return null;
+  // Normalise pen width as well as position, so small digits remain recognisable.
+  const line=Math.max(w,h)*.165;
+  const zoom=Math.min(192/(w+line),256/(h+line));
+  const tmp=document.createElement('canvas'); tmp.width=tmp.height=256;
+  const ctx=tmp.getContext('2d');
+  ctx.translate(128,128);ctx.scale(zoom,zoom);ctx.translate(-(xMin+xMax)/2,-(yMin+yMax)/2);
+  paint(ctx,paths,line,'black');
+  const rgba=ctx.getImageData(0,0,256,256).data;
+  const pixels=Array(64).fill(0);
+  for(let y=0;y<256;y++) for(let x=0;x<256;x++){
+    const cell=Math.floor(y/32)*8+Math.floor(x/32);
+    pixels[cell]+=rgba[4*(y*256+x)+3];
+  }
+  return pixels.map(total => Math.round(total*16/(32*32*255)));
+}
+function grid(canvas,pixels,colour,background=false) {
+  const ctx=canvas.getContext('2d'),cell=canvas.width/8;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle=colour;
+  for(let i=0;i<64;i++){
+    ctx.globalAlpha=background ? .07+.93*pixels[i]/16 : pixels[i]/16;
+    ctx.fillRect(i%8*cell,Math.floor(i/8)*cell,cell-1.5,cell-1.5);
+  }
+  ctx.globalAlpha=1;
+}
+function redraw() {
+  const scale=window.devicePixelRatio||1;
+  pad.width=Math.round(pad.clientWidth*scale);pad.height=Math.round(pad.clientHeight*scale);
+  const c=pad.getContext('2d'), h=pad.height;
+  c.translate(pad.width/2,0);c.scale(h,h);
+  if(sample!==null) {
+    const px=tests[sample].pixels;
+    for(let i=0;i<64;i++){
+      c.fillStyle='rgba(248,252,240,'+px[i]/16+')';
+      c.fillRect((i%8-4)*.108,.068+Math.floor(i/8)*.108,.106,.106);
+    }
+  } else paint(c,strokes,.084,'#f7f9f2');
+}
+function update() {
+  redraw();
+  const stored=sample!==null;
+  const pixels=stored ? tests[sample].pixels : toGrid(strokes);
+  $('guide').hidden=stored||strokes.length>0;
+  $('source').textContent=stored ? 'Test digit '+(sample+1)+' of '+tests.length : demo ? 'Example drawing · draw to replace' : 'Use your mouse, pen or finger';
+  $('mode').textContent=stored?'Test set':demo?'Demo':'Live input';
+  $('undo').disabled=stored||demo||!strokes.length;
+  $('clear').disabled=!stored&&!strokes.length;
+  for(const button of $('choose').children) button.setAttribute('aria-pressed',Number(button.textContent)===k);
+  $('metric').textContent=(100*model.correct[k]/tests.length).toFixed(1)+'%';
+  $('details').textContent='At k = '+k+', the model got '+model.correct[k]+' out of '+tests.length+' held-out digits right. Your drawings may differ in style and pen width. Test accuracy measures the stored images only.';
+  $('prompt').textContent=sample!==36 ? 'Try a handwritten 6, then switch from 3 to 5 neighbours.' :
+    k===3 ? 'Two of the first three votes are for 6. Select 5 above to add two more votes.' :
+    k===5 ? 'The two extra 8s win the vote, 3 to 2. Switch back to 3 to compare.' :
+    k===9 ? 'A three-way tie! Digits 6, 8 and 1 have three votes each. The closest digit is 6, so it wins.' :
+    'The label is 6. Compare the votes at k = 3 and k = 5.';
+  const result=pixels ? classify(pixels,k) : null;
+  $('digit').textContent=result?result.winner:'–';
+  $('votes').textContent=result?result.votes+' of '+k:'Waiting for ink';
+  $('meter').replaceChildren();
+  for(let i=0;i<k;i++) {
+    const bar=document.createElement('i');
+    if(result && i<result.votes) bar.className='win';
+    $('meter').append(bar);
+  }
+  grid($('pixel'),pixels||Array(64).fill(0),'#21271a',true);
+  if(stored){
+    const label=tests[sample].label;
+    $('truth').innerHTML='<b>Actual digit '+label+'</b> · '+(result.winner===label?'Correct prediction':'Incorrect prediction');
+  } else $('truth').textContent=result ? 'The small grid shows your drawing as 64 ink values.' : 'Draw a digit or try a test example to see the votes.';
+  const matches=$('matches');matches.replaceChildren();
+  matches.classList.toggle('many',k>5);matches.style.setProperty('--n',k);
+  for(let i=0;i<k;i++){
+    const item=document.createElement('div');item.className='match';
+    if(result){
+      const {example,distance}=result.nearest[i];
+      item.classList.toggle('other',example.label!==result.winner);
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+      grid(canvas,example.pixels,'#222820');
+      const b=document.createElement('b');b.textContent=example.label;
+      item.append(canvas,b);item.title='Squared distance = '+distance;
+    } else item.textContent='–';
+    matches.append(item);
+  }
+}
+function point(e) {
+  const r=pad.getBoundingClientRect();
+  return [(e.clientX-r.left-r.width/2)/r.height, (e.clientY-r.top)/r.height];
+}
+let frame;
+function schedule() {
+  if(!frame) frame=requestAnimationFrame(()=>{frame=null;update()});
+}
+pad.addEventListener('pointerdown',e=>{
+  if(active!==null||e.button!==0)return;
+  if(demo||sample!==null) {strokes=[];sample=null;demo=false}
+  active=e.pointerId;pad.setPointerCapture(active);
+  strokes.push([point(e)]);schedule();
+});
+pad.addEventListener('pointermove',e=>{
+  if(active!==e.pointerId)return;
+  const p=point(e);
+  if(p[1]>=0&&p[1]<=1&&Math.abs(p[0])<=pad.width/(2*pad.height)){
+    strokes.at(-1).push(p);schedule();
+  }
+});
+function finish(e){ if(e.pointerId===active){active=null;update()} }
+for(const event of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(event,finish);
+$('clear').onclick=()=>{active=null;demo=false;strokes=[];sample=null;update()};
+$('undo').onclick=()=>{active=null;strokes.pop();update()};
+function loadTest(index){active=null;demo=false;strokes=[];sample=index;update()}
+$('random').onclick=()=>{
+  let index=Math.floor(Math.random()*tests.length);
+  if(index===sample)index=(index+1)%tests.length;
+  loadTest(index);
+};
+$('experiment').onclick=()=>{k=3;loadTest(36);$('choose').children[2].focus({preventScroll:true});if(innerWidth<731)document.querySelector('.workspace').scrollIntoView()};
+for(const n of Object.keys(model.correct)){
+  const button=document.createElement('button');button.textContent=n;
+  button.onclick=()=>{k=Number(n);update()};
+  $('choose').append(button);
+}
+$('help').onclick=()=>$('notes').showModal();
+$('close').onclick=()=>$('notes').close();
+new ResizeObserver(redraw).observe(pad.parentElement);
+strokes=illustration();update();
+</script>
+</body></html>
